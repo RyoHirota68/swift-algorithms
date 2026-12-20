@@ -38,7 +38,7 @@ jobs:
           echo "$PWD/$name" >> "$GITHUB_PATH"
       - name: Apply the test from its isolated branch
         run: |
-          git fetch --depth=1 origin fd96e04fe0996db49b7cf8d349e4968c9647e2de
+          git fetch --depth=1 origin e12ed9776328490a5f505de754a0dab627a889b6
           git restore --source=FETCH_HEAD -- Tests/SwiftAlgorithmsTests/RandomSampleTests.swift
       - name: Baseline
         run: swift test
