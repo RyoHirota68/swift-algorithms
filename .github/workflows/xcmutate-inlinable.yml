@@ -1,0 +1,59 @@
+name: xcmutate inlinable bodies
+on:
+  push:
+    branches: [bench/issue-110]
+permissions:
+  contents: read
+jobs:
+  run:
+    if: github.repository == 'RyoHirota68/swift-algorithms'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: before
+            ref: 71192269718951c6d1aef05713f0d69f05aed755
+          - label: after
+            ref: inlinable-bodies
+    runs-on: ubuntu-24.04
+    container: swift:6.3
+    timeout-minutes: 340
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build xcmutate (${{ matrix.label }})
+        run: |
+          git config --global --add safe.directory '*'
+          swift --version
+          git clone -q https://github.com/RyoHirota68/xcmutate.git "$RUNNER_TEMP/tool"
+          git -C "$RUNNER_TEMP/tool" checkout -q "${{ matrix.ref }}"
+          git -C "$RUNNER_TEMP/tool" rev-parse HEAD
+          swift build --package-path "$RUNNER_TEMP/tool" -c release --product xcmutate
+          echo "$RUNNER_TEMP/tool/.build/release" >> "$GITHUB_PATH"
+      - name: Baseline
+        run: git rev-parse HEAD && swift test 2>&1 | tail -3
+      - name: List
+        run: |
+          mkdir -p "$RUNNER_TEMP/reports"
+          xcmutate list --show-ignored $(git ls-files 'Sources/*.swift') > "$RUNNER_TEMP/reports/list.txt"
+          tail -1 "$RUNNER_TEMP/reports/list.txt"
+          grep -o '\[ignored: [a-z-]*\]' "$RUNNER_TEMP/reports/list.txt" | sort | uniq -c | sort -rn
+      - name: Run
+        run: |
+          start=$(date +%s)
+          xcmutate run --package . --runner swiftpm \
+            --report json:"$RUNNER_TEMP/reports/result.json" \
+            > "$RUNNER_TEMP/reports/run.txt" 2>&1
+          status=$?
+          echo "exit status $status after $(( $(date +%s) - start ))s"
+          tail -40 "$RUNNER_TEMP/reports/run.txt"
+          exit 0
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: inlinable-${{ matrix.label }}
+          path: ${{ runner.temp }}/reports
