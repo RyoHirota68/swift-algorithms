@@ -10,8 +10,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: ["swift:6.3"]
-        ref: ["inlinable-bodies", "main"]
+        image: ["swift:6.3", "swift:6.4"]
+        ref: ["inlinable-bodies"]
     runs-on: ubuntu-24.04
     container: ${{ matrix.image }}
     timeout-minutes: 60
