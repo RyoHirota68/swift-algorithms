@@ -1,0 +1,44 @@
+name: xcmutate inlinable fixture on Linux
+on:
+  push:
+    branches: [bench/issue-110-fixture]
+permissions:
+  contents: read
+jobs:
+  fixture:
+    if: github.repository == 'RyoHirota68/swift-algorithms'
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["swift:6.3", "swift:6.4"]
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.image }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Build xcmutate from the branch
+        run: |
+          git config --global --add safe.directory '*'
+          swift --version
+          git clone -q https://github.com/RyoHirota68/xcmutate.git "$RUNNER_TEMP/tool"
+          git -C "$RUNNER_TEMP/tool" checkout -q inlinable-bodies
+          git -C "$RUNNER_TEMP/tool" rev-parse HEAD
+          swift build --package-path "$RUNNER_TEMP/tool" --product xcmutate
+      - name: The fixture, without and with optimization
+        run: |
+          B="$RUNNER_TEMP/tool/.build/debug/xcmutate"
+          mkdir -p "$RUNNER_TEMP/reports"
+          cp -R "$RUNNER_TEMP/tool/Fixtures/Regression/InlinableBodies" "$RUNNER_TEMP/fixture"
+          cd "$RUNNER_TEMP/fixture" && git init -q && git add -A && git -c user.name=x -c user.email=x@example.invalid commit -qm fixture
+          "$B" run --root . --package . --runner swiftpm --work-dir "$RUNNER_TEMP/w1" --report json:"$RUNNER_TEMP/reports/debug.json" > "$RUNNER_TEMP/reports/debug.log" 2>&1; echo "debug exit $?"
+          "$B" run --root . --package . --runner swiftpm --build-arg=-Xswiftc --build-arg=-O --work-dir "$RUNNER_TEMP/w2" --report json:"$RUNNER_TEMP/reports/optimized.json" > "$RUNNER_TEMP/reports/optimized.log" 2>&1; echo "optimized exit $?"
+          tail -25 "$RUNNER_TEMP/reports/optimized.log"
+      - name: Unit tests of the change
+        run: swift test --package-path "$RUNNER_TEMP/tool" --filter "InlinableBodiesTests|ExclusionTests|StatementTests|CompilableShapesTests|InstrumentationTests" 2>&1 | tail -3
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: fixture-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/reports
