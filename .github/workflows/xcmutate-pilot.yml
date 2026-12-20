@@ -36,14 +36,18 @@ jobs:
             cp tool/.build/release/xcmutate "$name/xcmutate"
           fi
           echo "$PWD/$name" >> "$GITHUB_PATH"
+      - name: Apply the test from its isolated branch
+        run: |
+          git fetch --depth=1 origin fd96e04fe0996db49b7cf8d349e4968c9647e2de
+          git restore --source=FETCH_HEAD -- Tests/SwiftAlgorithmsTests/RandomSampleTests.swift
       - name: Baseline
         run: swift test
-      - name: Check up to 30 mutations
+      - name: Recheck the RandomSample boundary
         run: |
           mkdir -p "$RUNNER_TEMP/reports"
           xcmutate list $(git ls-files 'Sources/*.swift') > "$RUNNER_TEMP/reports/list.txt"
           head -20 "$RUNNER_TEMP/reports/list.txt"
-          xcmutate run --package . --runner swiftpm --max-mutants 30 \
+          xcmutate run --package . --runner swiftpm --only 'Sources/Algorithms/RandomSample.swift::nextOffset(w:using:)::boundary::f812256c53b2aa2b' \
             --report json:"$RUNNER_TEMP/reports/result.json" \
             --report html:"$RUNNER_TEMP/reports/result.html" \
             2>&1 | tee "$RUNNER_TEMP/reports/run.txt"
