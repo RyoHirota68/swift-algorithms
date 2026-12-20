@@ -41,7 +41,7 @@ jobs:
       - name: Check up to 30 mutations
         run: |
           mkdir -p "$RUNNER_TEMP/reports"
-          xcmutate list > "$RUNNER_TEMP/reports/list.txt"
+          xcmutate list $(git ls-files 'Sources/*.swift') > "$RUNNER_TEMP/reports/list.txt"
           head -20 "$RUNNER_TEMP/reports/list.txt"
           xcmutate run --package . --runner swiftpm --max-mutants 30 \
             --report json:"$RUNNER_TEMP/reports/result.json" \
